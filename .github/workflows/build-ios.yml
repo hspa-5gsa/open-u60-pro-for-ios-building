@@ -1,0 +1,55 @@
+name: Build OpenU60 iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout OpenU60 v2.4.0
+        uses: actions/checkout@v4
+        with:
+          repository: jesther-ai/open-u60-pro
+          ref: v2.4.0
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodebuild -version
+
+      - name: Generate Xcode project
+        working-directory: mobile/ios/OpenU60
+        run: xcodegen generate
+
+      - name: Compile iOS application
+        working-directory: mobile/ios/OpenU60
+        run: |
+          xcodebuild \
+            -project OpenU60.xcodeproj \
+            -scheme OpenU60 \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/OpenU60" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/OpenU60/Build/Products/Release-iphoneos/OpenU60.app" Payload/
+          zip -qry OpenU60-v2.4.0.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenU60-iOS
+          path: OpenU60-v2.4.0.ipa
